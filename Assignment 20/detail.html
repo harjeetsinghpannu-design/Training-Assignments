@@ -8,7 +8,9 @@
     <title>Pocket Notes</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Lato:wght@300;400;700&display=swap" rel="stylesheet" />
+    <link
+        href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@100;200;300;400;500;600;700&family=Lato:wght@100;300;400;700;900&display=swap"
+        rel="stylesheet"/>
     <link rel="stylesheet" href="./css/style.css" />
     <script defer src="./js/detail.js"></script>
     <script defer src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
@@ -22,7 +24,7 @@
                 ←
             </button>
             <h1 class="logo">
-                Pocket Notes
+                Pocket <span>Notes</span> 
             </h1>
         </div>
         <div class="header-actions">
@@ -53,7 +55,7 @@
     <div id="delete-note-modal" class="dialog">
         <div class="dialog-header">
             <h3>DELETE NOTE</h3>
-            <button type="button" id="close-delete-modal">
+            <button type="button" id="close-delete-modal" class="close-btn">
                 ×
             </button>
         </div>

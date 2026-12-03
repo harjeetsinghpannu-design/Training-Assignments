@@ -1,4 +1,5 @@
 const STORAGE_KEY = "notes";
+const TOAST_KEY = "toastMessage";
 
 const backBtn =
     document.getElementById("back-btn");
@@ -166,13 +167,9 @@ function deleteNote() {
                 note.id !== currentNote.id
         );
 
-    localStorage.setItem(
-        STORAGE_KEY,
-        JSON.stringify(updatedNotes)
-    );
-
-    window.location.href =
-        "index.html";
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(updatedNotes));
+    localStorage.setItem(TOAST_KEY, "Note deleted successfully");
+    window.location.href = "index.html";
 }
 
 function editNote() {
@@ -186,9 +183,9 @@ function editNote() {
 }
 
 function formatDate(timestamp) {
-    return new Date(
-        timestamp
-    ).toLocaleDateString(
-        "en-GB"
-    );
+    return new Date(timestamp).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    });
 }

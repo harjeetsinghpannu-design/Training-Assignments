@@ -19,17 +19,14 @@ header {
     padding-top: 25px;
 }
 
-.logo-wrapper {
-    /* overflow:hidden; */
-    margin: auto;
-}
 
 .logo {
     width: 200px;
     height: 100px;
+    padding-bottom: 50px;
     object-fit: cover;
-    /* outline: 2px solid red;
-    background-color: green; */
+    /* outline: 2px solid red; */
+    /* background-color: green; */
 }
 
 main {
@@ -152,7 +149,7 @@ main {
     align-items: center;
     min-height: 30px;
     padding: 0 15px;
-    gap: 15px;
+    gap: 30px;
 }
 
 .location-card:nth-child(odd) {

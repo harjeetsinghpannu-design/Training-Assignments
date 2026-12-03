@@ -1,6 +1,7 @@
 const STORAGE_KEY = "notes";
 const LAST_COLOR_KEY = "lastColor";
 const EDIT_NOTE_KEY = "editNoteId";
+const TOAST_KEY = "toastMessage";
 
 let notes = [];
 
@@ -9,6 +10,8 @@ let visibleCount = 10;
 let selectedColor = "#DEC1EB";
 
 let editingNoteId = null;
+
+let hasUnsavedChanges = false;
 
 const notesGrid = document.getElementById("notes-grid");
 
@@ -26,25 +29,41 @@ const saveNoteBtn = document.getElementById("save-note-btn");
 
 const loadMoreBtn = document.querySelector(".load-more-btn");
 
-const closeBtn = document.querySelector(".close-btn");
-
 const noteTitleInput = document.getElementById("note-title");
 
 const imageUrlInput = document.getElementById("image-url");
 
 const noteContentInput = document.getElementById("note-content");
 
+const titleError = document.getElementById("title-error");
+
+const contentError = document.getElementById("content-error");
+
 const colorOptions = document.querySelectorAll(".color-option");
 
 const deleteAllModal = document.getElementById("delete-all-modal");
 
-const confirmDeleteAllBtn =document.getElementById("confirm-delete-all-btn");
+const confirmDeleteAllBtn = document.getElementById("confirm-delete-all-btn");
 
 const closeNoteModalBtn = document.getElementById("close-note-modal-btn");
 
-const closeDeleteAllModalBtn =document.getElementById("close-delete-all-modal-btn");
+const closeDeleteAllModalBtn = document.getElementById("close-delete-all-modal-btn");
+
+const closeConfirmModalBtn = document.getElementById("close-confirm-modal-btn");
+
+const confirmModal = document.getElementById("confirm-modal");
+
+const confirmCloseBtn = document.getElementById("confirm-close-btn");
+
+const toastContainer = document.querySelector(".toast-container");
+
 
 init();
+
+const activeColor = document.querySelector(".color-option.selected");
+if (activeColor) {
+    addCheckmark(activeColor);
+}
 
 function init() {
 
@@ -57,6 +76,8 @@ function init() {
     bindEvents();
 
     checkEditMode();
+
+    showPendingToast();
 
 }
 
@@ -76,54 +97,63 @@ function checkEditMode() {
 
     editingNoteId = editId;
 
-    noteTitleInput.value =note.title;
+    noteTitleInput.value = note.title;
 
-    imageUrlInput.value =note.imageUrl || "";
+    imageUrlInput.value = note.imageUrl || "";
 
     noteContentInput.value = note.content;
 
     selectedColor = note.color;
 
     colorOptions.forEach(option => {
-
         option.classList.remove("selected");
-
-        if (option.dataset.color ===note.color) {
+        if (option.dataset.color === note.color) {
             option.classList.add("selected");
+            addCheckmark(option);
         }
 
     });
 
     validateForm();
 
-    overlay.classList.add("active");
-
-    noteModal.classList.add("active");
+    openModal(noteModal);
 
     localStorage.removeItem(EDIT_NOTE_KEY);
 }
 
 function bindEvents() {
 
-    newNoteBtn.addEventListener("click",openNewNoteModal);
+    newNoteBtn.addEventListener("click", openNewNoteModal);
 
-    saveNoteBtn.addEventListener("click",saveNote);
+    saveNoteBtn.addEventListener("click", saveNote);
 
-    closeNoteModalBtn.addEventListener("click", closeNoteModal); 
+    closeNoteModalBtn.addEventListener("click", attemptCloseModal);
 
-    deleteAllBtn.addEventListener("click",openDeleteAllModal);
+    deleteAllBtn.addEventListener("click", openDeleteAllModal);
 
     confirmDeleteAllBtn.addEventListener("click", deleteAllNotes);
 
     closeDeleteAllModalBtn.addEventListener("click", closeDeleteAllModal);
 
+    confirmCloseBtn.addEventListener("click", forceCloseModal);
+
+    closeConfirmModalBtn.addEventListener("click", closeConfirmModal);
+
     loadMoreBtn.addEventListener("click", loadMoreNotes);
 
-    closeBtn.addEventListener("click", closeNoteModal);
+    // noteTitleInput.addEventListener("input", validateForm);
 
-    noteTitleInput.addEventListener("input", validateForm);
+    // noteContentInput.addEventListener("input", validateForm);
 
-    noteContentInput.addEventListener("input", validateForm);
+    noteTitleInput.addEventListener("input", handleInputChange);
+
+    noteContentInput.addEventListener("input", handleInputChange);
+
+    imageUrlInput.addEventListener("input", handleInputChange);
+
+    noteTitleInput.addEventListener("blur", validateTitleField);
+
+    noteContentInput.addEventListener("blur", validateContentField);
 
     colorOptions.forEach(option => {
 
@@ -138,34 +168,45 @@ function bindEvents() {
     notesGrid.addEventListener("click", handleCardClick);
 }
 
-function openNewNoteModal() {
+function attemptCloseModal() {
 
-    editingNoteId = null;
+    const hasContent =
+        noteTitleInput.value.trim() ||
+        imageUrlInput.value.trim() ||
+        noteContentInput.value.trim();
 
-    clearForm();
+    if (!hasContent || !hasUnsavedChanges) {
 
-    overlay.classList.add("active");
+        closeNoteModal();
 
-    noteModal.classList.add("active");
+        return;
+    }
+
+    // overlay.classList.add("active");
+    confirmModal.classList.add("active");
+
 }
 
-function closeNoteModal() {
+function forceCloseModal() {
+    confirmModal.classList.remove("active");
+    hasUnsavedChanges = false;
+    clearForm();
+    closeNoteModal();
+}
 
-    overlay.classList.remove("active");
+function closeConfirmModal() {
 
-    noteModal.classList.remove("active");
+    confirmModal.classList.remove("active");
 }
 
 function loadNotes() {
-
     const storedNotes = localStorage.getItem(STORAGE_KEY);
-
     notes = storedNotes ? JSON.parse(storedNotes) : [];
 }
 
 function saveNotes() {
 
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(notes));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
 }
 
 function loadLastColor() {
@@ -182,6 +223,38 @@ function saveLastColor() {
     localStorage.setItem(LAST_COLOR_KEY, selectedColor);
 }
 
+function showToast(message) {
+
+    const toast = document.createElement("div");
+
+    toast.className = "toast";
+
+    toast.textContent = message;
+
+    toastContainer.append(toast);
+
+    setTimeout(() => {
+        $(toast).fadeOut(300, function () {
+            $(this).remove();
+        });
+    }, 3000);
+}
+
+function showPendingToast() {
+
+    const message = localStorage.getItem(TOAST_KEY);
+
+    if (!message) {
+
+        return;
+
+    }
+
+    showToast(message);
+
+    localStorage.removeItem(TOAST_KEY);
+}
+
 function validateForm() {
     const title = noteTitleInput.value.trim();
 
@@ -192,10 +265,56 @@ function validateForm() {
     saveNoteBtn.disabled = !isValid;
 }
 
-function selectColor(button) {
-    colorOptions.forEach(option => option.classList.remove("selected"));
+function handleInputChange() {
+    hasUnsavedChanges = true;
 
+    validateForm();
+
+    validateTitleField();
+
+    validateContentField();
+
+}
+
+function validateTitleField() {
+    const isEmpty = !noteTitleInput.value.trim();
+
+    titleError.classList.toggle("show", isEmpty);
+
+    noteTitleInput.classList.toggle("input-error", isEmpty);
+}
+
+function validateContentField() {
+    const isEmpty = !noteContentInput.value.trim();
+
+    contentError.classList.toggle("show", isEmpty);
+
+    noteContentInput.classList.toggle("input-error", isEmpty);
+}
+
+function addCheckmark(button) {
+    button.innerHTML = `
+        <svg xmlns="http://www.w3.org/2000/svg"
+            fill="none"
+            viewBox="0 0 24 24"
+            stroke-width="1.5"
+            stroke="currentColor"
+            class="size-6">
+            <path
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                d="m4.5 12.75 6 6 9-13.5" />
+        </svg>
+    `;
+}
+
+function selectColor(button) {
+    colorOptions.forEach(option => {
+        option.classList.remove("selected");
+        option.innerHTML = "";
+    });
     button.classList.add("selected");
+    addCheckmark(button);
     selectedColor = button.dataset.color;
 }
 
@@ -221,6 +340,8 @@ function saveNote() {
             existingNote.color = selectedColor;
 
             existingNote.updatedAt = currentTime;
+
+            showToast("Note updated successfully");
         }
 
         editingNoteId = null;
@@ -245,6 +366,7 @@ function saveNote() {
         };
 
         notes.unshift(note);
+        showToast("Note added successfully");
     }
 
     sortNotes();
@@ -261,7 +383,48 @@ function saveNote() {
         top: 0,
         behavior: "smooth"
     });
+
+    hasUnsavedChanges = false;
 }
+
+function openModal(modal) {
+    overlay.classList.add("active");
+    modal.classList.add("active");
+}
+
+function closeModal(modal) {
+    overlay.classList.remove("active");
+    modal.classList.remove("active");
+}
+
+function openNewNoteModal() {
+    editingNoteId = null;
+
+    clearForm();
+
+    hasUnsavedChanges = false;
+
+    openModal(noteModal);
+}
+
+function closeNoteModal() {
+    closeModal(noteModal);
+}
+
+function openDeleteAllModal() {
+    if (!notes.length) {
+        return;
+    }
+
+    openModal(deleteAllModal);
+
+}
+
+function closeDeleteAllModal() {
+    closeModal(deleteAllModal);
+
+}
+
 
 function sortNotes() {
 
@@ -276,28 +439,6 @@ function loadMoreNotes() {
 }
 
 
-function openDeleteAllModal() {
-
-    if (!notes.length) {
-        return;
-    }
-
-    overlay.classList.add(
-        "active"
-    );
-
-    deleteAllModal.classList.add(
-        "active"
-    );
-}
-
-function closeDeleteAllModal() {
-
-    overlay.classList.remove("active");
-
-    deleteAllModal.classList.remove("active");
-}
-
 function deleteAllNotes() {
 
     notes = [];
@@ -307,6 +448,8 @@ function deleteAllNotes() {
     renderNotes();
 
     closeDeleteAllModal();
+
+    showToast("All notes deleted");
 }
 
 function renderNotes() {
@@ -322,51 +465,72 @@ function renderNotes() {
     toggleLoadMore();
 }
 
-function createNoteCard(note) {
-    const card = document.createElement("article");
+function NewElement(tagName, className = "", attributes = {}) {
+    const element =
+        document.createElement(tagName);
 
-    card.className = "note-card";
+    if (className) {
+
+        element.className = className;
+
+    }
+
+    Object.entries(attributes)
+        .forEach(([key, value]) => {
+
+            element[key] = value;
+
+        });
+
+    return element;
+}
+
+function createNoteCard(note) {
+
+    const card = NewElement("article", "note-card");
 
     card.dataset.id = note.id;
 
     card.style.backgroundColor = note.color;
 
-    const title = document.createElement("h3");
+    const title = NewElement("h3", "note-title",
+        {
+            textContent: note.title
+        }
+    );
 
-    title.className = "note-title";
+    const date = NewElement("p", "note-date",
+        {
+            textContent: formatDate(note.updatedAt)
+        }
+    );
 
-    title.textContent = note.title;
+    const imageWrapper = NewElement("div", "note-image-wrapper");
 
-    const date = document.createElement("p");
-
-    date.className ="note-date";
-
-    date.textContent = formatDate(note.updatedAt);
-
-    card.append(title,date);
+    card.append(title, date);
+    card.append(imageWrapper);
 
     if (note.imageUrl) {
 
-        const image = document.createElement("img");
+        const image = NewElement("img", "note-image",
+            {
+                src: note.imageUrl,
 
-        image.className = "note-image";
+                alt: note.title
+            }
+        );
+        imageWrapper.append(image);
 
-        image.src = note.imageUrl;
-
-        image.alt = note.title;
-
-        card.append(image);
     }
 
-    const preview =
-        document.createElement("p");
-
-    preview.className = "note-preview";
-
-    preview.textContent = note.content;
+    const preview = NewElement("p", "note-preview",
+        {
+            textContent:
+                note.content
+        }
+    );
 
     card.append(preview);
-
     return card;
 }
 
@@ -389,12 +553,15 @@ function toggleLoadMore() {
 }
 
 function formatDate(timestamp) {
+    return new Date(timestamp).toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric"
+    });
 
-    return new Date(timestamp).toLocaleDateString("en-GB");
 }
 
 function clearForm() {
-
     noteTitleInput.value = "";
 
     imageUrlInput.value = "";
@@ -411,8 +578,20 @@ function clearForm() {
 
     if (activeColor) {
         activeColor.classList.add("selected");
+        addCheckmark(activeColor);
     }
+
+    titleError.classList.remove("show");
+
+    contentError.classList.remove("show");
+
+    noteTitleInput.classList.remove("input-error");
+
+    noteContentInput.classList.remove("input-error");
+
+    hasUnsavedChanges = false;
 }
+
 
 function handleCardClick(event) {
     const card = event.target.closest(".note-card");
